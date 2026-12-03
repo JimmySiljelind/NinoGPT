@@ -26,42 +26,43 @@ const tasks: Task[] = [
    },
 ];
 
-const decoder = new TextDecoder();
-
-function logChunk(
-   chunk: Uint8Array,
+async function forwardLogs(
+   stream: ReadableStream<Uint8Array>,
    task: Task,
-   target: NodeJS.WriteStream,
-   buffer: { value: string }
+   target: NodeJS.WriteStream
 ) {
-   buffer.value += decoder.decode(chunk);
+   const decoder = new TextDecoder();
+   let pending = '';
 
-   let newlineIndex: number;
-   while ((newlineIndex = buffer.value.indexOf('\n')) !== -1) {
-      const line = buffer.value.slice(0, newlineIndex).replace(/\r$/, '');
-      buffer.value = buffer.value.slice(newlineIndex + 1);
-      target.write(`${task.color}[${task.name}]${RESET} ${line}\n`);
-   }
-}
-
-function flushBuffer(
-   task: Task,
-   target: NodeJS.WriteStream,
-   buffer: { value: string }
-) {
-   if (!buffer.value) {
-      return;
+   function writeLine(line: string) {
+      target.write(
+         `${task.color}[${task.name}]${RESET} ${line.replace(/\r$/, '')}\n`
+      );
    }
 
-   target.write(
-      `${task.color}[${task.name}]${RESET} ${buffer.value.replace(/\r$/, '')}\n`
-   );
-   buffer.value = '';
+   function drainLines(text: string) {
+      pending += text;
+      let newlineIndex: number;
+      while ((newlineIndex = pending.indexOf('\n')) !== -1) {
+         writeLine(pending.slice(0, newlineIndex));
+         pending = pending.slice(newlineIndex + 1);
+      }
+   }
+
+   for await (const chunk of stream) {
+      drainLines(decoder.decode(chunk, { stream: true }));
+   }
+
+   drainLines(decoder.decode());
+   if (pending) {
+      writeLine(pending);
+   }
 }
 
 type RunningTask = {
    task: Task;
    process: BunSubprocess;
+   logs: Promise<void>[];
 };
 
 const running: RunningTask[] = tasks.map((task) => {
@@ -72,36 +73,18 @@ const running: RunningTask[] = tasks.map((task) => {
       stderr: 'pipe',
    });
 
-   const stdoutBuffer = { value: '' };
-   const stderrBuffer = { value: '' };
-
-   if (proc.stdout) {
-      (async () => {
-         for await (const chunk of proc.stdout) {
-            logChunk(chunk, task, process.stdout, stdoutBuffer);
-         }
-         flushBuffer(task, process.stdout, stdoutBuffer);
-      })().catch((error) => {
+   const logs = [
+      { name: 'stdout', stream: proc.stdout, target: process.stdout },
+      { name: 'stderr', stream: proc.stderr, target: process.stderr },
+   ].map(({ name, stream, target }) =>
+      forwardLogs(stream, task, target).catch((error) => {
          process.stderr.write(
-            `${task.color}[${task.name}]${RESET} Failed to read stdout: ${error instanceof Error ? error.message : String(error)}\n`
+            `${task.color}[${task.name}]${RESET} Failed to read ${name}: ${error instanceof Error ? error.message : String(error)}\n`
          );
-      });
-   }
+      })
+   );
 
-   if (proc.stderr) {
-      (async () => {
-         for await (const chunk of proc.stderr) {
-            logChunk(chunk, task, process.stderr, stderrBuffer);
-         }
-         flushBuffer(task, process.stderr, stderrBuffer);
-      })().catch((error) => {
-         process.stderr.write(
-            `${task.color}[${task.name}]${RESET} Failed to read stderr: ${error instanceof Error ? error.message : String(error)}\n`
-         );
-      });
-   }
-
-   return { task, process: proc };
+   return { task, process: proc, logs };
 });
 
 let shuttingDown = false;
@@ -118,10 +101,11 @@ function shutdown(code: number) {
          continue;
       }
 
-      const result = proc.kill();
-      if (!result) {
+      try {
+         proc.kill();
+      } catch (error) {
          process.stderr.write(
-            `${task.color}[${task.name}]${RESET} Failed to terminate process\n`
+            `${task.color}[${task.name}]${RESET} Failed to terminate process: ${error instanceof Error ? error.message : String(error)}\n`
          );
       }
    }
@@ -152,3 +136,4 @@ if (firstExit.code !== 0) {
 shutdown(firstExit.code ?? 0);
 
 await Promise.all(exitPromises);
+await Promise.all(running.flatMap(({ logs }) => logs));
