@@ -12,7 +12,7 @@
       "lint": "bun run lint:format && bun run lint:client",
       "typecheck": "bun run --filter server typecheck && bun run --filter client typecheck",
       "test": "bun test",
-      "audit": "bunx npm audit --production",
+      "audit": "bun audit --prod",
       "ci": "bun run lint && bun run typecheck && bun run test",
       "prepare": "git config core.hooksPath .husky"
    },

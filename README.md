@@ -31,7 +31,7 @@ The following scripts keep the codebase healthy:
 - `bun run lint` - format check and ESLint for the client bundle.
 - `bun run typecheck` - TypeScript checks for both server and client.
 - `bun run test` - project test suite (placeholder until tests are added).
-- `bun run audit` - dependency security audit via npm.
+- `bun run audit` - audit production dependencies using the Bun lockfile.
 - `bun run ci` - runs lint, typecheck, and tests in sequence.
 
 ## Environment
