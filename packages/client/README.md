@@ -1,69 +1,37 @@
-# React + TypeScript + Vite
+# NinoGPT client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React, TypeScript, Vite and Tailwind CSS. Run `bun install` and `bun run dev` from the repository root to start the full stack.
 
-Currently, two official plugins are available:
+## Source structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-   globalIgnores(['dist']),
-   {
-      files: ['**/*.{ts,tsx}'],
-      extends: [
-         // Other configs...
-
-         // Remove tseslint.configs.recommended and replace with this
-         tseslint.configs.recommendedTypeChecked,
-         // Alternatively, use this for stricter rules
-         tseslint.configs.strictTypeChecked,
-         // Optionally, add this for stylistic rules
-         tseslint.configs.stylisticTypeChecked,
-
-         // Other configs...
-      ],
-      languageOptions: {
-         parserOptions: {
-            project: ['./tsconfig.node.json', './tsconfig.app.json'],
-            tsconfigRootDir: import.meta.dirname,
-         },
-         // other options...
-      },
-   },
-]);
+```text
+src/
+├── app/                 # Application composition and global providers
+│   ├── App.tsx
+│   └── providers/
+├── features/
+│   ├── admin/           # Administration components, hooks and API
+│   ├── auth/            # Authentication, user types and API
+│   ├── chat/            # Chat and projects: components, hooks, API and types
+│   └── settings/        # Settings components
+├── shared/
+│   ├── components/     # Reusable message rendering and theme controls
+│   ├── hooks/          # Reusable hooks
+│   ├── lib/            # Generic utilities
+│   └── ui/             # Reusable shadcn/Radix primitives
+├── index.css           # Global styles
+└── main.tsx            # Browser entry point
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Keep feature-specific components, state, API calls and types together. Place genuinely reusable components and utilities in `shared/`. Use `@/` for imports across modules and relative imports for nearby files. The Express backend and `/api` endpoints remain unchanged.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x';
-import reactDom from 'eslint-plugin-react-dom';
+## Checks
 
-export default defineConfig([
-   globalIgnores(['dist']),
-   {
-      files: ['**/*.{ts,tsx}'],
-      extends: [
-         // Other configs...
-         // Enable lint rules for React
-         reactX.configs['recommended-typescript'],
-         // Enable lint rules for React DOM
-         reactDom.configs.recommended,
-      ],
-      languageOptions: {
-         parserOptions: {
-            project: ['./tsconfig.node.json', './tsconfig.app.json'],
-            tsconfigRootDir: import.meta.dirname,
-         },
-         // other options...
-      },
-   },
-]);
+From the repository root:
+
+```bash
+bun run lint
+bun run typecheck
+bun run test
+bun run --filter client build
 ```
